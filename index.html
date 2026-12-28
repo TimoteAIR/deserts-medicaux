@@ -28,6 +28,11 @@
         .leaflet-layerstree-header-name { flex: 1 1 auto; min-width: 0; padding-left: 0; }
         details.lg { display: block; }
         #titre-carte { position: absolute; top: 10px; left: 60px; max-width: calc(100% - 440px); z-index: 1000; background: rgba(255,255,255,0.92); padding: 8px 14px; border-radius: 4px; box-shadow: 0 1px 5px rgba(0,0,0,0.3); font: bold 17px/1.3 "Helvetica Neue", Arial, Helvetica, sans-serif; color: #222; pointer-events: none; }
+        .sources-carte { margin-top: 8px; padding-top: 6px; border-top: 1px solid #ddd; font: 10px/1.35 "Helvetica Neue", Arial, Helvetica, sans-serif; color: #666; max-width: 320px; }
+        .sources-carte p { margin: 0 0 2px 0; }
+        @media (max-width: 650px) {
+            #titre-carte { left: 54px; right: 62px; max-width: none; font-size: 14px; padding: 6px 10px; }
+        }
         </style>
         <title>Deux types de déserts médicaux, par la distance en Meuse et par la saturation en Seine-Saint-Denis</title>
     </head>
@@ -149,7 +154,7 @@
         var bounds_group = new L.featureGroup([]);
         function setBounds() {
             if (bounds_group.getLayers().length) {
-                map.fitBounds(bounds_group.getBounds(), {paddingTopLeft: [20, 70], paddingBottomRight: [370, 20]});
+                map.fitBounds(bounds_group.getBounds(), window.innerWidth < 650 ? {paddingTopLeft: [10, 110], paddingBottomRight: [10, 10]} : {paddingTopLeft: [20, 70], paddingBottomRight: [370, 20]});
             }
         }
         map.createPane('pane_Fonddecarte_0');
@@ -1358,6 +1363,13 @@
             collapsed: false, 
         });
         lay.addTo(map);
+        (function () {
+            var liste = lay.getContainer().querySelector('.leaflet-control-layers-list');
+            var src = document.createElement('div');
+            src.className = 'sources-carte';
+            src.innerHTML = '<p>Sources : Drees (APL 2024), Insee (populations 2022, BPE 2025), IGN (Admin Express 2024), OpenRouteService, Esri.</p><p>Réalisation : T. Péchoux, M2 AIR, Université Côte d’Azur, 2026.</p>';
+            liste.appendChild(src);
+        })();
 		document.addEventListener("DOMContentLoaded", function() {
             // set new Layers List height which considers toggle icon
             function newLayersListHeight() {
