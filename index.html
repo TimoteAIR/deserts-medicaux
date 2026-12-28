@@ -27,12 +27,14 @@
         .leaflet-layerstree-header-label input { flex: 0 0 auto; margin: 3px 5px 0 0; }
         .leaflet-layerstree-header-name { flex: 1 1 auto; min-width: 0; padding-left: 0; }
         details.lg { display: block; }
+        #titre-carte { position: absolute; top: 10px; left: 60px; max-width: calc(100% - 440px); z-index: 1000; background: rgba(255,255,255,0.92); padding: 8px 14px; border-radius: 4px; box-shadow: 0 1px 5px rgba(0,0,0,0.3); font: bold 17px/1.3 "Helvetica Neue", Arial, Helvetica, sans-serif; color: #222; pointer-events: none; }
         </style>
-        <title>Déserts médicaux : Meuse et Seine-Saint-Denis</title>
+        <title>Deux types de déserts médicaux, par la distance en Meuse et par la saturation en Seine-Saint-Denis</title>
     </head>
     <body>
         <div id="map">
         </div>
+        <div id="titre-carte">Deux types de déserts médicaux, par la distance en Meuse et par la saturation en Seine-Saint-Denis</div>
         <script src="js/qgis2web_expressions.js"></script>
         <script src="js/leaflet.js"></script>
         <script src="js/L.Control.Layers.Tree.min.js"></script>
@@ -147,7 +149,7 @@
         var bounds_group = new L.featureGroup([]);
         function setBounds() {
             if (bounds_group.getLayers().length) {
-                map.fitBounds(bounds_group.getBounds());
+                map.fitBounds(bounds_group.getBounds(), {paddingTopLeft: [20, 70], paddingBottomRight: [370, 20]});
             }
         }
         map.createPane('pane_Fonddecarte_0');
