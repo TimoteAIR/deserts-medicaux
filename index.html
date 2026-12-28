@@ -152,6 +152,13 @@
         document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
         document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
         var bounds_group = new L.featureGroup([]);
+        var motifNonDispo = new L.StripePattern({weight: 1.5, spaceWeight: 4, color: '#8a8a8a', opacity: 1, spaceColor: '#ffffff', spaceOpacity: 1, angle: 45});
+        motifNonDispo.addTo(map);
+        function valeurAbsente(v) { return v === null || v === undefined || v === ''; }
+        function styleNonDispo(pane) {
+            return {pane: pane, opacity: 1, color: 'rgba(35,35,35,1.0)', dashArray: '', lineCap: 'butt', lineJoin: 'miter', weight: 1.0,
+                    fill: true, fillOpacity: 1, fillColor: '#ffffff', fillPattern: motifNonDispo, interactive: true};
+        }
         function setBounds() {
             if (bounds_group.getLayers().length) {
                 map.fitBounds(bounds_group.getBounds(), window.innerWidth < 650 ? {paddingTopLeft: [10, 110], paddingBottomRight: [10, 10]} : {paddingTopLeft: [20, 70], paddingBottomRight: [370, 20]});
@@ -309,6 +316,7 @@
 			layer.bindPopup(content, { maxHeight: 400 });
         }
         function style_Accessibilitauxmdecinsde65ansanticipationretraite_2_0(feature) {
+            if (valeurAbsente(feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes_65ans'])) { return styleNonDispo('pane_Accessibilitauxmdecinsde65ansanticipationretraite_2'); }
             var context = {
                 feature: feature,
                 variables: {}
@@ -467,6 +475,7 @@
 			layer.bindPopup(content, { maxHeight: 400 });
         }
         function style_Accessibilitauxmdecins_3_0(feature) {
+            if (valeurAbsente(feature.properties['apl_meuse_seine-saint-denis_apl_medecins_generalistes'])) { return styleNonDispo('pane_Accessibilitauxmdecins_3'); }
             var context = {
                 feature: feature,
                 variables: {}
@@ -623,6 +632,7 @@
 			layer.bindPopup(content, { maxHeight: 400 });
         }
         function style_Habitantsparmdecingnralisteindicateurdedensit_4_0(feature) {
+            if (valeurAbsente(feature.properties['hab_par_medecin'])) { return styleNonDispo('pane_Habitantsparmdecingnralisteindicateurdedensit_4'); }
             var context = {
                 feature: feature,
                 variables: {}
@@ -1348,9 +1358,9 @@
             {label: '<img src="legend/Zonemoinsde10mindunmdecinvoiture_7.png" /> <span class="lt">Zone à moins de 10 min d\'un médecin (voiture)</span>', layer: layer_Zonemoinsde10mindunmdecinvoiture_7},
             {label: '<img src="legend/Zonemoinsde20mindunmdecinvoiture_6.png" /> <span class="lt">Zone à moins de 20 min d\'un médecin (voiture)</span>', layer: layer_Zonemoinsde20mindunmdecinvoiture_6},
             {label: '<img src="legend/CabinetsdemdecinsgnralistesMeuse_5.png" /> <span class="lt">Cabinets de médecins généralistes (Meuse)</span>', layer: layer_CabinetsdemdecinsgnralistesMeuse_5},
-            {label: '<details class="lg"><summary>Habitants par médecin généraliste (indicateur de densité)</summary><table><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_03250.png" /></td><td>0 - 325</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_32511941.png" /></td><td>325 - 1194</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_119422952.png" /></td><td>1194 - 2295</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_229539083.png" /></td><td>2295 - 3908</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_Aucunmédecingénéraliste4.png" /></td><td>Aucun médecin généraliste</td></tr></table></details>', layer: layer_Habitantsparmdecingnralisteindicateurdedensit_4},
-            {label: '<details class="lg"><summary>Accessibilité aux médecins</summary><table><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Sousdotée250.png" /></td><td>Sous-dotée (≤ 2,5)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Moyennementdotée2541.png" /></td><td>Moyennement dotée (2,5 - 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Biendotée42.png" /></td><td>Bien dotée (> 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Communesanspopulation3.png" /></td><td>Commune sans population</td></tr></table></details>', layer: layer_Accessibilitauxmdecins_3},
-            {label: '<details class="lg"><summary>Accessibilité aux médecins de -65 ans (anticipation retraite)</summary><table><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Sousdotée251.png" /></td><td>Sous-dotée (≤ 2,5)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Moyennementdotée2542.png" /></td><td>Moyennement dotée (2,5 - 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Biendotée43.png" /></td><td>Bien dotée (> 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Communesanspopulation0.png" /></td><td>Commune sans population</td></tr></table></details>', layer: layer_Accessibilitauxmdecinsde65ansanticipationretraite_2},
+            {label: '<details class="lg"><summary>Habitants par médecin généraliste (indicateur de densité)</summary><table><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_03250.png" /></td><td>0 - 325</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_32511941.png" /></td><td>325 - 1194</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_119422952.png" /></td><td>1194 - 2295</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_229539083.png" /></td><td>2295 - 3908</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_Aucunmédecingénéraliste4.png" /></td><td>Aucun médecin généraliste ou donnée non disponible</td></tr></table></details>', layer: layer_Habitantsparmdecingnralisteindicateurdedensit_4},
+            {label: '<details class="lg"><summary>Accessibilité aux médecins</summary><table><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Sousdotée250.png" /></td><td>Sous-dotée (≤ 2,5)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Moyennementdotée2541.png" /></td><td>Moyennement dotée (2,5 - 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Biendotée42.png" /></td><td>Bien dotée (> 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Communesanspopulation3.png" /></td><td>Donnée non disponible</td></tr></table></details>', layer: layer_Accessibilitauxmdecins_3},
+            {label: '<details class="lg"><summary>Accessibilité aux médecins de -65 ans (anticipation retraite)</summary><table><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Sousdotée251.png" /></td><td>Sous-dotée (≤ 2,5)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Moyennementdotée2542.png" /></td><td>Moyennement dotée (2,5 - 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Biendotée43.png" /></td><td>Bien dotée (> 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Communesanspopulation0.png" /></td><td>Donnée non disponible</td></tr></table></details>', layer: layer_Accessibilitauxmdecinsde65ansanticipationretraite_2},
             {label: '<details class="lg"><summary>Limites départementales</summary><table><tr><td style="text-align: center;"><img src="legend/Limitesdpartementales_1_Territoiresétudiés0.png" /></td><td>Territoires étudiés</td></tr></table></details>', layer: layer_Limitesdpartementales_1},
             {label: "<span class=\"lt\">Fond de carte</span>", layer: layer_Fonddecarte_0},]
         var lay = L.control.layers.tree(null, overlaysTree,{
