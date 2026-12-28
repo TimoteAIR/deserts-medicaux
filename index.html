@@ -216,7 +216,7 @@
                 lineCap: 'butt',
                 lineJoin: 'miter',
                 weight: 3.0, 
-                fill: true,
+                fill: false,
                 fillOpacity: 1,
                 fillColor: 'rgba(116,145,125,0.8509803921568627)',
                 interactive: true,
@@ -227,7 +227,8 @@
             }
         }
         map.createPane('pane_Limitesdpartementales_1');
-        map.getPane('pane_Limitesdpartementales_1').style.zIndex = 401;
+        map.getPane('pane_Limitesdpartementales_1').style.zIndex = 410;
+        map.getPane('pane_Limitesdpartementales_1').style.pointerEvents = 'none';
         map.getPane('pane_Limitesdpartementales_1').style['mix-blend-mode'] = 'normal';
         var layer_Limitesdpartementales_1 = L.geoJson(null, {
             attribution: '',
@@ -1042,7 +1043,7 @@
             }
         }
         map.createPane('pane_CabinetsdemdecinsgnralistesMeuse_5');
-        map.getPane('pane_CabinetsdemdecinsgnralistesMeuse_5').style.zIndex = 405;
+        map.getPane('pane_CabinetsdemdecinsgnralistesMeuse_5').style.zIndex = 409;
         map.getPane('pane_CabinetsdemdecinsgnralistesMeuse_5').style['mix-blend-mode'] = 'normal';
         var layer_CabinetsdemdecinsgnralistesMeuse_5 = new L.geoJson(json_CabinetsdemdecinsgnralistesMeuse_5, {
             attribution: '',
@@ -1361,7 +1362,7 @@
             {label: '<details class="lg"><summary>Habitants par médecin généraliste (indicateur de densité)</summary><table><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_03250.png" /></td><td>0 - 325</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_32511941.png" /></td><td>325 - 1194</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_119422952.png" /></td><td>1194 - 2295</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_229539083.png" /></td><td>2295 - 3908</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_Aucunmédecingénéraliste4.png" /></td><td>Aucun médecin généraliste ou donnée non disponible</td></tr></table></details>', layer: layer_Habitantsparmdecingnralisteindicateurdedensit_4},
             {label: '<details class="lg"><summary>Accessibilité aux médecins</summary><table><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Sousdotée250.png" /></td><td>Sous-dotée (≤ 2,5)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Moyennementdotée2541.png" /></td><td>Moyennement dotée (2,5 - 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Biendotée42.png" /></td><td>Bien dotée (> 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Communesanspopulation3.png" /></td><td>Donnée non disponible</td></tr></table></details>', layer: layer_Accessibilitauxmdecins_3},
             {label: '<details class="lg"><summary>Accessibilité aux médecins de -65 ans (anticipation retraite)</summary><table><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Sousdotée251.png" /></td><td>Sous-dotée (≤ 2,5)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Moyennementdotée2542.png" /></td><td>Moyennement dotée (2,5 - 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Biendotée43.png" /></td><td>Bien dotée (> 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Communesanspopulation0.png" /></td><td>Donnée non disponible</td></tr></table></details>', layer: layer_Accessibilitauxmdecinsde65ansanticipationretraite_2},
-            {label: '<details class="lg"><summary>Limites départementales</summary><table><tr><td style="text-align: center;"><img src="legend/Limitesdpartementales_1_Territoiresétudiés0.png" /></td><td>Territoires étudiés</td></tr></table></details>', layer: layer_Limitesdpartementales_1},
+            {label: '<details class="lg"><summary>Limites départementales</summary><table><tr><td style="text-align: center;"><svg width="16" height="16" viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="13" height="13" fill="none" stroke="#232323" stroke-width="2.5"/></svg></td><td>Territoires étudiés</td></tr></table></details>', layer: layer_Limitesdpartementales_1},
             {label: "<span class=\"lt\">Fond de carte</span>", layer: layer_Fonddecarte_0},]
         var lay = L.control.layers.tree(null, overlaysTree,{
             //namedToggle: true,
@@ -1431,7 +1432,7 @@
             }  
         });       
         </script>
-        <script src='https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=1.0.0&REQUEST=GetFeature&TYPENAME=ADMINEXPRESS-COG.2024:departement&SRSNAME=EPSG:4326&outputFormat=text%2Fjavascript&format_options=callback%3AgetLimitesdpartementales_1Json'></script>
+        <script src="data/Limitesdpartementales_1.js"></script>
         <script>
         document.addEventListener('click', function (e) {
             var sm = e.target.closest('details.lg summary');
