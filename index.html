@@ -1,0 +1,1423 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        html, body { margin: 0; padding: 0; height: 100%; }
+        #map { width: 100%; height: 100vh; }
+        .leaflet-control-layers-expanded { width: 340px; max-height: calc(100vh - 40px); overflow-y: auto; font-size: 13px; line-height: 1.35; }
+        .leaflet-control-layers .lt, .leaflet-control-layers summary { font-weight: bold; }
+        details.lg { display: inline-block; vertical-align: top; }
+        details.lg summary { cursor: pointer; list-style: none; }
+        details.lg summary::-webkit-details-marker { display: none; }
+        details.lg summary::before { content: "\25B8"; display: inline-block; width: 1em; color: #555; }
+        details.lg[open] summary::before { content: "\25BE"; }
+        details.lg table { margin: 4px 0 6px 2px; font-weight: normal; }
+        details.lg td { padding: 1px 4px; vertical-align: middle; }
+        </style>
+        <title>Déserts médicaux : Meuse et Seine-Saint-Denis</title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="data/Accessibilitauxmdecinsde65ansanticipationretraite_2.js"></script>
+        <script src="data/Accessibilitauxmdecins_3.js"></script>
+        <script src="data/Habitantsparmdecingnralisteindicateurdedensit_4.js"></script>
+        <script src="data/CabinetsdemdecinsgnralistesMeuse_5.js"></script>
+        <script src="data/Zonemoinsde20mindunmdecinvoiture_6.js"></script>
+        <script src="data/Zonemoinsde10mindunmdecinvoiture_7.js"></script>
+        <script src="data/Populationcommunaletailledescerclesproportionnelle_8.js"></script>
+        <script>
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        })
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/qgis2web/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    var img = popup._contentNode.querySelector('td img');
+                    if (img) {
+                        // If already loaded (cache), update immediately
+                        if (img.complete && img.naturalHeight > 0) {
+                            popup.update();
+                        } else {
+                            img.addEventListener('load', function() {
+                                popup.update();
+                            });
+                            img.addEventListener('error', function() {
+                                popup.update();
+                            });
+                        }
+                    }
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'feet',
+            secondaryLengthUnit: 'miles',
+            primaryAreaUnit: 'sqfeet',
+            secondaryAreaUnit: 'sqmiles'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+            if (bounds_group.getLayers().length) {
+                map.fitBounds(bounds_group.getBounds());
+            }
+        }
+        map.createPane('pane_Fonddecarte_0');
+        map.getPane('pane_Fonddecarte_0').style.zIndex = 400;
+        var layer_Fonddecarte_0 = L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+            pane: 'pane_Fonddecarte_0',
+            opacity: 1.0,
+            attribution: '',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 20
+        });
+        layer_Fonddecarte_0;
+        map.addLayer(layer_Fonddecarte_0);
+        function pop_Limitesdpartementales_1(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['nom_m'] !== null ? autolinker.link(String(feature.properties['nom_m']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['nom'] !== null ? autolinker.link(String(feature.properties['nom']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_dep'] !== null ? autolinker.link(String(feature.properties['insee_dep']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_reg'] !== null ? autolinker.link(String(feature.properties['insee_reg']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+        function style_Limitesdpartementales_1_0(feature) {
+            var context = {
+                feature: feature,
+                variables: {}
+            };
+            // Start of if blocks and style check logic
+            if (exp_Limitesdpartementales_1rule0_eval_expression(context)) {
+                  return {
+                pane: 'pane_Limitesdpartementales_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 3.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(116,145,125,0.8509803921568627)',
+                interactive: true,
+            };
+                }
+            else {
+                return {fill: false, stroke: false};
+            }
+        }
+        map.createPane('pane_Limitesdpartementales_1');
+        map.getPane('pane_Limitesdpartementales_1').style.zIndex = 401;
+        map.getPane('pane_Limitesdpartementales_1').style['mix-blend-mode'] = 'normal';
+        var layer_Limitesdpartementales_1 = L.geoJson(null, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Limitesdpartementales_1',
+            layerName: 'layer_Limitesdpartementales_1',
+            style: style_Limitesdpartementales_1_0,
+            pane: 'pane_Limitesdpartementales_1',
+            onEachFeature: pop_Limitesdpartementales_1
+        });
+        function getLimitesdpartementales_1Json(geojson) {
+            layer_Limitesdpartementales_1.addData(geojson);
+        };
+        bounds_group.addLayer(layer_Limitesdpartementales_1);
+        map.addLayer(layer_Limitesdpartementales_1);
+        function pop_Accessibilitauxmdecinsde65ansanticipationretraite_2(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['fid'] !== null ? autolinker.link(String(feature.properties['fid']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Commune</th>\
+                        <td>' + (feature.properties['nom'] !== null ? autolinker.link(String(feature.properties['nom']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['nom_m'] !== null ? autolinker.link(String(feature.properties['nom_m']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_com'] !== null ? autolinker.link(String(feature.properties['insee_com']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['statut'] !== null ? autolinker.link(String(feature.properties['statut']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['population'] !== null ? autolinker.link(String(feature.properties['population']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_can'] !== null ? autolinker.link(String(feature.properties['insee_can']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_arr'] !== null ? autolinker.link(String(feature.properties['insee_arr']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_dep'] !== null ? autolinker.link(String(feature.properties['insee_dep']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_reg'] !== null ? autolinker.link(String(feature.properties['insee_reg']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['siren_epci'] !== null ? autolinker.link(String(feature.properties['siren_epci']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_commune'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_commune']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Indice APL (accessibilité aux médecins généralistes)</th>\
+                        <td>' + (feature.properties['apl_meuse_seine-saint-denis_apl_medecins_generalistes'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_apl_medecins_generalistes']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Population (2022)</th>\
+                        <td>' + (feature.properties['apl_meuse_seine-saint-denis_population_2022'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_population_2022']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['hab_par_medecin'] !== null ? autolinker.link(String(feature.properties['hab_par_medecin']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_commune'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_commune']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes_65ans'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes_65ans']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_population_2022'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_population_2022']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+        function style_Accessibilitauxmdecinsde65ansanticipationretraite_2_0(feature) {
+            var context = {
+                feature: feature,
+                variables: {}
+            };
+            // Start of if blocks and style check logic
+            if (exp_Accessibilitauxmdecinsde65ansanticipationretraite_2rule0_eval_expression(context)) {
+                  return {
+                pane: 'pane_Accessibilitauxmdecinsde65ansanticipationretraite_2',
+                opacity: 1,
+                color: 'rgba(163,163,163,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(148,148,148,1.0)',
+                interactive: true,
+            };
+                }
+                else if (exp_Accessibilitauxmdecinsde65ansanticipationretraite_2rule1_eval_expression(context)) {
+                  return {
+                pane: 'pane_Accessibilitauxmdecinsde65ansanticipationretraite_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(153,52,4,1.0)',
+                interactive: true,
+            };
+                }
+                else if (exp_Accessibilitauxmdecinsde65ansanticipationretraite_2rule2_eval_expression(context)) {
+                  return {
+                pane: 'pane_Accessibilitauxmdecinsde65ansanticipationretraite_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(254,217,142,1.0)',
+                interactive: true,
+            };
+                }
+                else if (exp_Accessibilitauxmdecinsde65ansanticipationretraite_2rule3_eval_expression(context)) {
+                  return {
+                pane: 'pane_Accessibilitauxmdecinsde65ansanticipationretraite_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,212,1.0)',
+                interactive: true,
+            };
+                }
+            else {
+                return {fill: false, stroke: false};
+            }
+        }
+        map.createPane('pane_Accessibilitauxmdecinsde65ansanticipationretraite_2');
+        map.getPane('pane_Accessibilitauxmdecinsde65ansanticipationretraite_2').style.zIndex = 402;
+        map.getPane('pane_Accessibilitauxmdecinsde65ansanticipationretraite_2').style['mix-blend-mode'] = 'normal';
+        var layer_Accessibilitauxmdecinsde65ansanticipationretraite_2 = new L.geoJson(json_Accessibilitauxmdecinsde65ansanticipationretraite_2, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Accessibilitauxmdecinsde65ansanticipationretraite_2',
+            layerName: 'layer_Accessibilitauxmdecinsde65ansanticipationretraite_2',
+            pane: 'pane_Accessibilitauxmdecinsde65ansanticipationretraite_2',
+            onEachFeature: pop_Accessibilitauxmdecinsde65ansanticipationretraite_2,
+            style: style_Accessibilitauxmdecinsde65ansanticipationretraite_2_0,
+        });
+        bounds_group.addLayer(layer_Accessibilitauxmdecinsde65ansanticipationretraite_2);
+        map.addLayer(layer_Accessibilitauxmdecinsde65ansanticipationretraite_2);
+        function pop_Accessibilitauxmdecins_3(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['fid'] !== null ? autolinker.link(String(feature.properties['fid']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Commune</th>\
+                        <td>' + (feature.properties['nom'] !== null ? autolinker.link(String(feature.properties['nom']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['nom_m'] !== null ? autolinker.link(String(feature.properties['nom_m']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_com'] !== null ? autolinker.link(String(feature.properties['insee_com']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['statut'] !== null ? autolinker.link(String(feature.properties['statut']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['population'] !== null ? autolinker.link(String(feature.properties['population']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_can'] !== null ? autolinker.link(String(feature.properties['insee_can']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_arr'] !== null ? autolinker.link(String(feature.properties['insee_arr']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_dep'] !== null ? autolinker.link(String(feature.properties['insee_dep']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_reg'] !== null ? autolinker.link(String(feature.properties['insee_reg']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['siren_epci'] !== null ? autolinker.link(String(feature.properties['siren_epci']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_commune'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_commune']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Indice APL (accessibilité aux médecins généralistes)</th>\
+                        <td>' + (feature.properties['apl_meuse_seine-saint-denis_apl_medecins_generalistes'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_apl_medecins_generalistes']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Population (2022)</th>\
+                        <td>' + (feature.properties['apl_meuse_seine-saint-denis_population_2022'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_population_2022']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['hab_par_medecin'] !== null ? autolinker.link(String(feature.properties['hab_par_medecin']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_commune'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_commune']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes_65ans'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes_65ans']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_population_2022'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_population_2022']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['nb_medecins_par_commune_nb_medecins_generalistes'] !== null ? autolinker.link(String(feature.properties['nb_medecins_par_commune_nb_medecins_generalistes']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+        function style_Accessibilitauxmdecins_3_0(feature) {
+            var context = {
+                feature: feature,
+                variables: {}
+            };
+            // Start of if blocks and style check logic
+            if (exp_Accessibilitauxmdecins_3rule0_eval_expression(context)) {
+                  return {
+                pane: 'pane_Accessibilitauxmdecins_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(153,52,4,1.0)',
+                interactive: true,
+            };
+                }
+                else if (exp_Accessibilitauxmdecins_3rule1_eval_expression(context)) {
+                  return {
+                pane: 'pane_Accessibilitauxmdecins_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(254,217,142,1.0)',
+                interactive: true,
+            };
+                }
+                else if (exp_Accessibilitauxmdecins_3rule2_eval_expression(context)) {
+                  return {
+                pane: 'pane_Accessibilitauxmdecins_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,212,1.0)',
+                interactive: true,
+            };
+                }
+                else if (exp_Accessibilitauxmdecins_3rule3_eval_expression(context)) {
+                  return {
+                pane: 'pane_Accessibilitauxmdecins_3',
+                opacity: 1,
+                color: 'rgba(163,163,163,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(148,148,148,1.0)',
+                interactive: true,
+            };
+                }
+            else {
+                return {fill: false, stroke: false};
+            }
+        }
+        map.createPane('pane_Accessibilitauxmdecins_3');
+        map.getPane('pane_Accessibilitauxmdecins_3').style.zIndex = 403;
+        map.getPane('pane_Accessibilitauxmdecins_3').style['mix-blend-mode'] = 'normal';
+        var layer_Accessibilitauxmdecins_3 = new L.geoJson(json_Accessibilitauxmdecins_3, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Accessibilitauxmdecins_3',
+            layerName: 'layer_Accessibilitauxmdecins_3',
+            pane: 'pane_Accessibilitauxmdecins_3',
+            onEachFeature: pop_Accessibilitauxmdecins_3,
+            style: style_Accessibilitauxmdecins_3_0,
+        });
+        bounds_group.addLayer(layer_Accessibilitauxmdecins_3);
+        map.addLayer(layer_Accessibilitauxmdecins_3);
+        function pop_Habitantsparmdecingnralisteindicateurdedensit_4(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['fid'] !== null ? autolinker.link(String(feature.properties['fid']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['nom'] !== null ? autolinker.link(String(feature.properties['nom']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['nom_m'] !== null ? autolinker.link(String(feature.properties['nom_m']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_com'] !== null ? autolinker.link(String(feature.properties['insee_com']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['statut'] !== null ? autolinker.link(String(feature.properties['statut']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['population'] !== null ? autolinker.link(String(feature.properties['population']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_can'] !== null ? autolinker.link(String(feature.properties['insee_can']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_arr'] !== null ? autolinker.link(String(feature.properties['insee_arr']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_dep'] !== null ? autolinker.link(String(feature.properties['insee_dep']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_reg'] !== null ? autolinker.link(String(feature.properties['insee_reg']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['siren_epci'] !== null ? autolinker.link(String(feature.properties['siren_epci']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_commune'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_commune']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_apl_medecins_generalistes'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_apl_medecins_generalistes']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_population_2022'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_population_2022']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['hab_par_medecin'] !== null ? autolinker.link(String(feature.properties['hab_par_medecin']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_commune'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_commune']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes_65ans'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes_65ans']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_population_2022'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_population_2022']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['nb_medecins_par_commune_nb_medecins_generalistes'] !== null ? autolinker.link(String(feature.properties['nb_medecins_par_commune_nb_medecins_generalistes']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+        function style_Habitantsparmdecingnralisteindicateurdedensit_4_0(feature) {
+            var context = {
+                feature: feature,
+                variables: {}
+            };
+            // Start of if blocks and style check logic
+            if (exp_Habitantsparmdecingnralisteindicateurdedensit_4rule0_eval_expression(context)) {
+                  return {
+                pane: 'pane_Habitantsparmdecingnralisteindicateurdedensit_4',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(218,218,235,1.0)',
+                interactive: true,
+            };
+                }
+                else if (exp_Habitantsparmdecingnralisteindicateurdedensit_4rule1_eval_expression(context)) {
+                  return {
+                pane: 'pane_Habitantsparmdecingnralisteindicateurdedensit_4',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(188,189,220,1.0)',
+                interactive: true,
+            };
+                }
+                else if (exp_Habitantsparmdecingnralisteindicateurdedensit_4rule2_eval_expression(context)) {
+                  return {
+                pane: 'pane_Habitantsparmdecingnralisteindicateurdedensit_4',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(158,154,200,1.0)',
+                interactive: true,
+            };
+                }
+                else if (exp_Habitantsparmdecingnralisteindicateurdedensit_4rule3_eval_expression(context)) {
+                  return {
+                pane: 'pane_Habitantsparmdecingnralisteindicateurdedensit_4',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(106,81,163,1.0)',
+                interactive: true,
+            };
+                }
+                else if (exp_Habitantsparmdecingnralisteindicateurdedensit_4rule4_eval_expression(context)) {
+                  return {
+                pane: 'pane_Habitantsparmdecingnralisteindicateurdedensit_4',
+                opacity: 1,
+                color: 'rgba(163,163,163,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(148,148,148,1.0)',
+                interactive: true,
+            };
+                }
+            else {
+                return {fill: false, stroke: false};
+            }
+        }
+        map.createPane('pane_Habitantsparmdecingnralisteindicateurdedensit_4');
+        map.getPane('pane_Habitantsparmdecingnralisteindicateurdedensit_4').style.zIndex = 404;
+        map.getPane('pane_Habitantsparmdecingnralisteindicateurdedensit_4').style['mix-blend-mode'] = 'normal';
+        var layer_Habitantsparmdecingnralisteindicateurdedensit_4 = new L.geoJson(json_Habitantsparmdecingnralisteindicateurdedensit_4, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Habitantsparmdecingnralisteindicateurdedensit_4',
+            layerName: 'layer_Habitantsparmdecingnralisteindicateurdedensit_4',
+            pane: 'pane_Habitantsparmdecingnralisteindicateurdedensit_4',
+            onEachFeature: pop_Habitantsparmdecingnralisteindicateurdedensit_4,
+            style: style_Habitantsparmdecingnralisteindicateurdedensit_4_0,
+        });
+        bounds_group.addLayer(layer_Habitantsparmdecingnralisteindicateurdedensit_4);
+        map.addLayer(layer_Habitantsparmdecingnralisteindicateurdedensit_4);
+        function pop_CabinetsdemdecinsgnralistesMeuse_5(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['AN'] !== null ? autolinker.link(String(feature.properties['AN']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['APET'] !== null ? autolinker.link(String(feature.properties['APET']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NOMRS'] !== null ? autolinker.link(String(feature.properties['NOMRS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CNOMRS'] !== null ? autolinker.link(String(feature.properties['CNOMRS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NUMVOIE'] !== null ? autolinker.link(String(feature.properties['NUMVOIE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['INDREP'] !== null ? autolinker.link(String(feature.properties['INDREP']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['TYPVOIE'] !== null ? autolinker.link(String(feature.properties['TYPVOIE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LIBVOIE'] !== null ? autolinker.link(String(feature.properties['LIBVOIE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CADR'] !== null ? autolinker.link(String(feature.properties['CADR']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CODPOS'] !== null ? autolinker.link(String(feature.properties['CODPOS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['DEPCOM'] !== null ? autolinker.link(String(feature.properties['DEPCOM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['DEP'] !== null ? autolinker.link(String(feature.properties['DEP']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['REG'] !== null ? autolinker.link(String(feature.properties['REG']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LIBCOM'] !== null ? autolinker.link(String(feature.properties['LIBCOM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['DOM'] !== null ? autolinker.link(String(feature.properties['DOM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SDOM'] !== null ? autolinker.link(String(feature.properties['SDOM']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['TYPEQU'] !== null ? autolinker.link(String(feature.properties['TYPEQU']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SIRET'] !== null ? autolinker.link(String(feature.properties['SIRET']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['STATUT_DIFFUSION'] !== null ? autolinker.link(String(feature.properties['STATUT_DIFFUSION']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CANTINE'] !== null ? autolinker.link(String(feature.properties['CANTINE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['INTERNAT'] !== null ? autolinker.link(String(feature.properties['INTERNAT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['RPI'] !== null ? autolinker.link(String(feature.properties['RPI']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['EP'] !== null ? autolinker.link(String(feature.properties['EP']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CL_PGE'] !== null ? autolinker.link(String(feature.properties['CL_PGE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SECT'] !== null ? autolinker.link(String(feature.properties['SECT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SECTEUR'] !== null ? autolinker.link(String(feature.properties['SECTEUR']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ACCES_AIRE_PRATIQUE'] !== null ? autolinker.link(String(feature.properties['ACCES_AIRE_PRATIQUE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ACCES_LIBRE'] !== null ? autolinker.link(String(feature.properties['ACCES_LIBRE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ACCES_SANITAIRE'] !== null ? autolinker.link(String(feature.properties['ACCES_SANITAIRE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ACCES_VESTIAIRE'] !== null ? autolinker.link(String(feature.properties['ACCES_VESTIAIRE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CAPACITE_D_ACCUEIL'] !== null ? autolinker.link(String(feature.properties['CAPACITE_D_ACCUEIL']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['PRES_DOUCHE'] !== null ? autolinker.link(String(feature.properties['PRES_DOUCHE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['PRES_SANITAIRE'] !== null ? autolinker.link(String(feature.properties['PRES_SANITAIRE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SAISONNIER'] !== null ? autolinker.link(String(feature.properties['SAISONNIER']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['COUVERT'] !== null ? autolinker.link(String(feature.properties['COUVERT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ECLAIRE'] !== null ? autolinker.link(String(feature.properties['ECLAIRE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CATEGORIE'] !== null ? autolinker.link(String(feature.properties['CATEGORIE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['MULTIPLEXE'] !== null ? autolinker.link(String(feature.properties['MULTIPLEXE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['STRUCTURE_EXERCICE'] !== null ? autolinker.link(String(feature.properties['STRUCTURE_EXERCICE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SPECIALITE'] !== null ? autolinker.link(String(feature.properties['SPECIALITE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ACCUEIL'] !== null ? autolinker.link(String(feature.properties['ACCUEIL']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ITINERANCE'] !== null ? autolinker.link(String(feature.properties['ITINERANCE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['MODE_GESTION'] !== null ? autolinker.link(String(feature.properties['MODE_GESTION']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SSTYPHEB'] !== null ? autolinker.link(String(feature.properties['SSTYPHEB']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['TYPE'] !== null ? autolinker.link(String(feature.properties['TYPE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['TYPERESTO'] !== null ? autolinker.link(String(feature.properties['TYPERESTO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['IMPLANTATION_STATION'] !== null ? autolinker.link(String(feature.properties['IMPLANTATION_STATION']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['GPL'] !== null ? autolinker.link(String(feature.properties['GPL']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CAPACITE'] !== null ? autolinker.link(String(feature.properties['CAPACITE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['INDIC_CAPA'] !== null ? autolinker.link(String(feature.properties['INDIC_CAPA']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NBEQUIDENT'] !== null ? autolinker.link(String(feature.properties['NBEQUIDENT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['INDIC_NBEQUIDENT'] !== null ? autolinker.link(String(feature.properties['INDIC_NBEQUIDENT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NBSALLES'] !== null ? autolinker.link(String(feature.properties['NBSALLES']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['INDIC_NBSALLES'] !== null ? autolinker.link(String(feature.properties['INDIC_NBSALLES']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NBLIEUX'] !== null ? autolinker.link(String(feature.properties['NBLIEUX']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['INDIC_NBLIEUX'] !== null ? autolinker.link(String(feature.properties['INDIC_NBLIEUX']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NB_PDC'] !== null ? autolinker.link(String(feature.properties['NB_PDC']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['INDIC_NB_PDC'] !== null ? autolinker.link(String(feature.properties['INDIC_NB_PDC']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NB_PDC_PA'] !== null ? autolinker.link(String(feature.properties['NB_PDC_PA']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['INDIC_NB_PDC_PA'] !== null ? autolinker.link(String(feature.properties['INDIC_NB_PDC_PA']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NB_PDC_ACCELEREE'] !== null ? autolinker.link(String(feature.properties['NB_PDC_ACCELEREE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['INDIC_NB_PDC_ACCELEREE'] !== null ? autolinker.link(String(feature.properties['INDIC_NB_PDC_ACCELEREE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NB_PDC_LENTE'] !== null ? autolinker.link(String(feature.properties['NB_PDC_LENTE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['INDIC_NB_PDC_LENTE'] !== null ? autolinker.link(String(feature.properties['INDIC_NB_PDC_LENTE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NB_PDC_RAPIDE'] !== null ? autolinker.link(String(feature.properties['NB_PDC_RAPIDE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['INDIC_NB_PDC_RAPIDE'] !== null ? autolinker.link(String(feature.properties['INDIC_NB_PDC_RAPIDE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NB_PDC_ULTRARAPIDE'] !== null ? autolinker.link(String(feature.properties['NB_PDC_ULTRARAPIDE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['INDIC_NB_PDC_ULTRARAPIDE'] !== null ? autolinker.link(String(feature.properties['INDIC_NB_PDC_ULTRARAPIDE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NB_JOURS_OUVERT'] !== null ? autolinker.link(String(feature.properties['NB_JOURS_OUVERT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['INDIC_NB_JOURS_OUVERT'] !== null ? autolinker.link(String(feature.properties['INDIC_NB_JOURS_OUVERT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LAMBERT_X'] !== null ? autolinker.link(String(feature.properties['LAMBERT_X']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LAMBERT_Y'] !== null ? autolinker.link(String(feature.properties['LAMBERT_Y']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LONGITUDE'] !== null ? autolinker.link(String(feature.properties['LONGITUDE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LATITUDE'] !== null ? autolinker.link(String(feature.properties['LATITUDE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['QUALITE_XY'] !== null ? autolinker.link(String(feature.properties['QUALITE_XY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['EPSG'] !== null ? autolinker.link(String(feature.properties['EPSG']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['QUALITE_GEOLOC'] !== null ? autolinker.link(String(feature.properties['QUALITE_GEOLOC']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['TR_DIST_PRECISION'] !== null ? autolinker.link(String(feature.properties['TR_DIST_PRECISION']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['DCIRIS'] !== null ? autolinker.link(String(feature.properties['DCIRIS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['QUALI_IRIS'] !== null ? autolinker.link(String(feature.properties['QUALI_IRIS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['IRISEE'] !== null ? autolinker.link(String(feature.properties['IRISEE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['QP2024'] !== null ? autolinker.link(String(feature.properties['QP2024']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['QUALI_QP2024'] !== null ? autolinker.link(String(feature.properties['QUALI_QP2024']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['QP2015'] !== null ? autolinker.link(String(feature.properties['QP2015']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['QUALI_QP2015'] !== null ? autolinker.link(String(feature.properties['QUALI_QP2015']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['QVA'] !== null ? autolinker.link(String(feature.properties['QVA']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['QUALI_QVA'] !== null ? autolinker.link(String(feature.properties['QUALI_QVA']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ZUS'] !== null ? autolinker.link(String(feature.properties['ZUS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['QUALI_ZUS'] !== null ? autolinker.link(String(feature.properties['QUALI_ZUS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['EPCI'] !== null ? autolinker.link(String(feature.properties['EPCI']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['UU2020'] !== null ? autolinker.link(String(feature.properties['UU2020']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['BV2022'] !== null ? autolinker.link(String(feature.properties['BV2022']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['AAV2020'] !== null ? autolinker.link(String(feature.properties['AAV2020']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['DENS3'] !== null ? autolinker.link(String(feature.properties['DENS3']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['DENS7'] !== null ? autolinker.link(String(feature.properties['DENS7']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_CabinetsdemdecinsgnralistesMeuse_5_0() {
+            return {
+                pane: 'pane_CabinetsdemdecinsgnralistesMeuse_5',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,158,23,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_CabinetsdemdecinsgnralistesMeuse_5');
+        map.getPane('pane_CabinetsdemdecinsgnralistesMeuse_5').style.zIndex = 405;
+        map.getPane('pane_CabinetsdemdecinsgnralistesMeuse_5').style['mix-blend-mode'] = 'normal';
+        var layer_CabinetsdemdecinsgnralistesMeuse_5 = new L.geoJson(json_CabinetsdemdecinsgnralistesMeuse_5, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_CabinetsdemdecinsgnralistesMeuse_5',
+            layerName: 'layer_CabinetsdemdecinsgnralistesMeuse_5',
+            pane: 'pane_CabinetsdemdecinsgnralistesMeuse_5',
+            onEachFeature: pop_CabinetsdemdecinsgnralistesMeuse_5,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_CabinetsdemdecinsgnralistesMeuse_5_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_CabinetsdemdecinsgnralistesMeuse_5);
+        map.addLayer(layer_CabinetsdemdecinsgnralistesMeuse_5);
+        function pop_Zonemoinsde20mindunmdecinvoiture_6(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['fid'] !== null ? autolinker.link(String(feature.properties['fid']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ID'] !== null ? autolinker.link(String(feature.properties['ID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CENTER_LON'] !== null ? autolinker.link(String(feature.properties['CENTER_LON']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CENTER_LAT'] !== null ? autolinker.link(String(feature.properties['CENTER_LAT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['AA_MINS'] !== null ? autolinker.link(String(feature.properties['AA_MINS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['AA_MODE'] !== null ? autolinker.link(String(feature.properties['AA_MODE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['TOTAL_POP'] !== null ? autolinker.link(String(feature.properties['TOTAL_POP']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Zonemoinsde20mindunmdecinvoiture_6_0() {
+            return {
+                pane: 'pane_Zonemoinsde20mindunmdecinvoiture_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(231,113,72,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Zonemoinsde20mindunmdecinvoiture_6');
+        map.getPane('pane_Zonemoinsde20mindunmdecinvoiture_6').style.zIndex = 406;
+        map.getPane('pane_Zonemoinsde20mindunmdecinvoiture_6').style['mix-blend-mode'] = 'normal';
+        var layer_Zonemoinsde20mindunmdecinvoiture_6 = new L.geoJson(json_Zonemoinsde20mindunmdecinvoiture_6, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Zonemoinsde20mindunmdecinvoiture_6',
+            layerName: 'layer_Zonemoinsde20mindunmdecinvoiture_6',
+            pane: 'pane_Zonemoinsde20mindunmdecinvoiture_6',
+            onEachFeature: pop_Zonemoinsde20mindunmdecinvoiture_6,
+            style: style_Zonemoinsde20mindunmdecinvoiture_6_0,
+        });
+        bounds_group.addLayer(layer_Zonemoinsde20mindunmdecinvoiture_6);
+        map.addLayer(layer_Zonemoinsde20mindunmdecinvoiture_6);
+        function pop_Zonemoinsde10mindunmdecinvoiture_7(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['fid'] !== null ? autolinker.link(String(feature.properties['fid']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ID'] !== null ? autolinker.link(String(feature.properties['ID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CENTER_LON'] !== null ? autolinker.link(String(feature.properties['CENTER_LON']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CENTER_LAT'] !== null ? autolinker.link(String(feature.properties['CENTER_LAT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['AA_MINS'] !== null ? autolinker.link(String(feature.properties['AA_MINS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['AA_MODE'] !== null ? autolinker.link(String(feature.properties['AA_MODE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['TOTAL_POP'] !== null ? autolinker.link(String(feature.properties['TOTAL_POP']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Zonemoinsde10mindunmdecinvoiture_7_0() {
+            return {
+                pane: 'pane_Zonemoinsde10mindunmdecinvoiture_7',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(190,207,80,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Zonemoinsde10mindunmdecinvoiture_7');
+        map.getPane('pane_Zonemoinsde10mindunmdecinvoiture_7').style.zIndex = 407;
+        map.getPane('pane_Zonemoinsde10mindunmdecinvoiture_7').style['mix-blend-mode'] = 'normal';
+        var layer_Zonemoinsde10mindunmdecinvoiture_7 = new L.geoJson(json_Zonemoinsde10mindunmdecinvoiture_7, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Zonemoinsde10mindunmdecinvoiture_7',
+            layerName: 'layer_Zonemoinsde10mindunmdecinvoiture_7',
+            pane: 'pane_Zonemoinsde10mindunmdecinvoiture_7',
+            onEachFeature: pop_Zonemoinsde10mindunmdecinvoiture_7,
+            style: style_Zonemoinsde10mindunmdecinvoiture_7_0,
+        });
+        bounds_group.addLayer(layer_Zonemoinsde10mindunmdecinvoiture_7);
+        map.addLayer(layer_Zonemoinsde10mindunmdecinvoiture_7);
+        function pop_Populationcommunaletailledescerclesproportionnelle_8(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['fid'] !== null ? autolinker.link(String(feature.properties['fid']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['nom'] !== null ? autolinker.link(String(feature.properties['nom']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['nom_m'] !== null ? autolinker.link(String(feature.properties['nom_m']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_com'] !== null ? autolinker.link(String(feature.properties['insee_com']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['statut'] !== null ? autolinker.link(String(feature.properties['statut']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['population'] !== null ? autolinker.link(String(feature.properties['population']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_can'] !== null ? autolinker.link(String(feature.properties['insee_can']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_arr'] !== null ? autolinker.link(String(feature.properties['insee_arr']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_dep'] !== null ? autolinker.link(String(feature.properties['insee_dep']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['insee_reg'] !== null ? autolinker.link(String(feature.properties['insee_reg']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['siren_epci'] !== null ? autolinker.link(String(feature.properties['siren_epci']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_commune'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_commune']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_apl_medecins_generalistes'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_apl_medecins_generalistes']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_population_2022'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_population_2022']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['hab_par_medecin'] !== null ? autolinker.link(String(feature.properties['hab_par_medecin']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_commune'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_commune']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes_65ans'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_apl_medecins_generalistes_65ans']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['apl_meuse_seine-saint-denis_v2_population_2022'] !== null ? autolinker.link(String(feature.properties['apl_meuse_seine-saint-denis_v2_population_2022']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['nb_medecins_par_commune_nb_medecins_generalistes'] !== null ? autolinker.link(String(feature.properties['nb_medecins_par_commune_nb_medecins_generalistes']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Populationcommunaletailledescerclesproportionnelle_8_0(feature) {
+            if (feature.properties['apl_meuse_seine-saint-denis_population_2022'] >= 0.000000 && feature.properties['apl_meuse_seine-saint-denis_population_2022'] <= 500.000000 ) {
+                return {
+                pane: 'pane_Populationcommunaletailledescerclesproportionnelle_8',
+                radius: 2.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(145,145,145,0.5568627450980392)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['apl_meuse_seine-saint-denis_population_2022'] >= 500.000000 && feature.properties['apl_meuse_seine-saint-denis_population_2022'] <= 2000.000000 ) {
+                return {
+                pane: 'pane_Populationcommunaletailledescerclesproportionnelle_8',
+                radius: 5.5,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(145,145,145,0.5568627450980392)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['apl_meuse_seine-saint-denis_population_2022'] >= 2000.000000 && feature.properties['apl_meuse_seine-saint-denis_population_2022'] <= 8000.000000 ) {
+                return {
+                pane: 'pane_Populationcommunaletailledescerclesproportionnelle_8',
+                radius: 9.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(145,145,145,0.5568627450980392)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['apl_meuse_seine-saint-denis_population_2022'] >= 8000.000000 && feature.properties['apl_meuse_seine-saint-denis_population_2022'] <= 30000.000000 ) {
+                return {
+                pane: 'pane_Populationcommunaletailledescerclesproportionnelle_8',
+                radius: 12.5,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(145,145,145,0.5568627450980392)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['apl_meuse_seine-saint-denis_population_2022'] >= 30000.000000 && feature.properties['apl_meuse_seine-saint-denis_population_2022'] <= 9999999.000000 ) {
+                return {
+                pane: 'pane_Populationcommunaletailledescerclesproportionnelle_8',
+                radius: 16.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(145,145,145,0.5568627450980392)',
+                interactive: true,
+            }
+            }
+        }
+        map.createPane('pane_Populationcommunaletailledescerclesproportionnelle_8');
+        map.getPane('pane_Populationcommunaletailledescerclesproportionnelle_8').style.zIndex = 408;
+        map.getPane('pane_Populationcommunaletailledescerclesproportionnelle_8').style['mix-blend-mode'] = 'normal';
+        var layer_Populationcommunaletailledescerclesproportionnelle_8 = new L.geoJson(json_Populationcommunaletailledescerclesproportionnelle_8, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Populationcommunaletailledescerclesproportionnelle_8',
+            layerName: 'layer_Populationcommunaletailledescerclesproportionnelle_8',
+            pane: 'pane_Populationcommunaletailledescerclesproportionnelle_8',
+            onEachFeature: pop_Populationcommunaletailledescerclesproportionnelle_8,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_Populationcommunaletailledescerclesproportionnelle_8_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Populationcommunaletailledescerclesproportionnelle_8);
+        map.addLayer(layer_Populationcommunaletailledescerclesproportionnelle_8);
+        setBounds();
+        var overlaysTree = [
+            {label: '<details class="lg"><summary>Population communale (taille des cercles proportionnelle)</summary><table><tr><td style="text-align: center;"><svg width="28" height="8" viewBox="0 0 28 8"><circle cx="14" cy="4" r="3" fill="#bdbdbd" fill-opacity="0.8" stroke="#555" stroke-width="1"/></svg></td><td>Moins de 500</td></tr><tr><td style="text-align: center;"><svg width="28" height="12" viewBox="0 0 28 12"><circle cx="14" cy="6" r="5" fill="#bdbdbd" fill-opacity="0.8" stroke="#555" stroke-width="1"/></svg></td><td>500 - 2 000</td></tr><tr><td style="text-align: center;"><svg width="28" height="16" viewBox="0 0 28 16"><circle cx="14" cy="8" r="7" fill="#bdbdbd" fill-opacity="0.8" stroke="#555" stroke-width="1"/></svg></td><td>2 000 - 8 000</td></tr><tr><td style="text-align: center;"><svg width="28" height="22" viewBox="0 0 28 22"><circle cx="14" cy="11" r="10" fill="#bdbdbd" fill-opacity="0.8" stroke="#555" stroke-width="1"/></svg></td><td>8 000 - 30 000</td></tr><tr><td style="text-align: center;"><svg width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="#bdbdbd" fill-opacity="0.8" stroke="#555" stroke-width="1"/></svg></td><td>Plus de 30 000</td></tr></table></details>', layer: layer_Populationcommunaletailledescerclesproportionnelle_8},
+            {label: '<img src="legend/Zonemoinsde10mindunmdecinvoiture_7.png" /> <span class="lt">Zone à moins de 10 min d\'un médecin (voiture)</span>', layer: layer_Zonemoinsde10mindunmdecinvoiture_7},
+            {label: '<img src="legend/Zonemoinsde20mindunmdecinvoiture_6.png" /> <span class="lt">Zone à moins de 20 min d\'un médecin (voiture)</span>', layer: layer_Zonemoinsde20mindunmdecinvoiture_6},
+            {label: '<img src="legend/CabinetsdemdecinsgnralistesMeuse_5.png" /> <span class="lt">Cabinets de médecins généralistes (Meuse)</span>', layer: layer_CabinetsdemdecinsgnralistesMeuse_5},
+            {label: '<details class="lg"><summary>Habitants par médecin généraliste (indicateur de densité)</summary><table><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_03250.png" /></td><td>0 - 325</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_32511941.png" /></td><td>325 - 1194</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_119422952.png" /></td><td>1194 - 2295</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_229539083.png" /></td><td>2295 - 3908</td></tr><tr><td style="text-align: center;"><img src="legend/Habitantsparmdecingnralisteindicateurdedensit_4_Aucunmédecingénéraliste4.png" /></td><td>Aucun médecin généraliste</td></tr></table></details>', layer: layer_Habitantsparmdecingnralisteindicateurdedensit_4},
+            {label: '<details class="lg"><summary>Accessibilité aux médecins</summary><table><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Sousdotée250.png" /></td><td>Sous-dotée (≤ 2,5)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Moyennementdotée2541.png" /></td><td>Moyennement dotée (2,5 - 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Biendotée42.png" /></td><td>Bien dotée (> 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecins_3_Communesanspopulation3.png" /></td><td>Commune sans population</td></tr></table></details>', layer: layer_Accessibilitauxmdecins_3},
+            {label: '<details class="lg"><summary>Accessibilité aux médecins de -65 ans (anticipation retraite)</summary><table><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Sousdotée251.png" /></td><td>Sous-dotée (≤ 2,5)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Moyennementdotée2542.png" /></td><td>Moyennement dotée (2,5 - 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Biendotée43.png" /></td><td>Bien dotée (> 4)</td></tr><tr><td style="text-align: center;"><img src="legend/Accessibilitauxmdecinsde65ansanticipationretraite_2_Communesanspopulation0.png" /></td><td>Commune sans population</td></tr></table></details>', layer: layer_Accessibilitauxmdecinsde65ansanticipationretraite_2},
+            {label: '<details class="lg"><summary>Limites départementales</summary><table><tr><td style="text-align: center;"><img src="legend/Limitesdpartementales_1_Territoiresétudiés0.png" /></td><td>Territoires étudiés</td></tr></table></details>', layer: layer_Limitesdpartementales_1},
+            {label: "<span class=\"lt\">Fond de carte</span>", layer: layer_Fonddecarte_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: false, 
+        });
+        lay.addTo(map);
+		document.addEventListener("DOMContentLoaded", function() {
+            // set new Layers List height which considers toggle icon
+            function newLayersListHeight() {
+                var layerScrollbarElement = document.querySelector('.leaflet-control-layers-scrollbar');
+                if (layerScrollbarElement) {
+                    var layersListElement = document.querySelector('.leaflet-control-layers-list');
+                    var originalHeight = layersListElement.style.height 
+                        || window.getComputedStyle(layersListElement).height;
+                    var newHeight = parseFloat(originalHeight) - 50;
+                    layersListElement.style.height = newHeight + 'px';
+                }
+            }
+            var isLayersListExpanded = true;
+            var controlLayersElement = document.querySelector('.leaflet-control-layers');
+            var toggleLayerControl = document.querySelector('.leaflet-control-layers-toggle');
+            // toggle Collapsed/Expanded and apply new Layers List height
+            toggleLayerControl.addEventListener('click', function() {
+                if (isLayersListExpanded) {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                } else {
+                    controlLayersElement.classList.add('leaflet-control-layers-expanded');
+                }
+                isLayersListExpanded = !isLayersListExpanded;
+                newLayersListHeight()
+            });	
+			// apply new Layers List height if toggle layerstree
+			if (controlLayersElement) {
+				controlLayersElement.addEventListener('click', function(event) {
+					var toggleLayerHeaderPointer = event.target.closest('.leaflet-layerstree-header-pointer span');
+					if (toggleLayerHeaderPointer) {
+						newLayersListHeight();
+					}
+				});
+			}
+            // Collapsed/Expanded at Start to apply new height
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            // Collapsed touch/small screen
+            var isSmallScreen = window.innerWidth < 650;
+            if (isSmallScreen) {
+                setTimeout(function() {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                    isLayersListExpanded = !isLayersListExpanded;
+                }, 500);
+            }  
+        });       
+        </script>
+        <script src='https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=1.0.0&REQUEST=GetFeature&TYPENAME=ADMINEXPRESS-COG.2024:departement&SRSNAME=EPSG:4326&outputFormat=text%2Fjavascript&format_options=callback%3AgetLimitesdpartementales_1Json'></script>
+        <script>
+        document.addEventListener('click', function (e) {
+            var sm = e.target.closest('details.lg summary');
+            if (!sm) return;
+            e.preventDefault(); e.stopPropagation();
+            var d = sm.parentNode; d.open = !d.open;
+        }, true);
+        </script>
+    </body>
+</html>
